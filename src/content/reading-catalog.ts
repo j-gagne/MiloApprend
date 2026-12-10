@@ -39,6 +39,8 @@ function projectReadingCatalog(program: LearningProgram, week: number, scope: Ex
   const entries: { exercise: ProgramReadingExercise; enabled: boolean; available: boolean; automatic: boolean }[] = [];
   const issues: ContentIssue[] = [];
   const units = new Map(program.units.map(unit => [unit.id, unit]));
+  const ambiguousIds = new Set(program.units.filter((unit, index) =>
+    program.units.findIndex(other => other.id === unit.id) !== index).map(unit => unit.id));
   const definitions = new Map<string, ReadingExerciseDefinition>();
   const reservedIds = new Set<string>();
   const issue = (path: string, message: string) => issues.push({ severity: 'error',
@@ -83,6 +85,10 @@ function projectReadingCatalog(program: LearningProgram, week: number, scope: Ex
     const references = [...targetIds, ...displayed.flatMap(unit => [unit.unitId, ...(unit.segmentUnitIds ?? []).map(readingSegmentId)])];
     if (references.some(id => !units.has(id))) {
       issue(path, 'Une référence Reading est absente de la banque partagée.');
+      continue;
+    }
+    if (references.some(id => ambiguousIds.has(id))) {
+      issue(path, 'Une référence Reading est ambiguë : identifiant partagé dupliqué.');
       continue;
     }
     const enabled = program.activityEnabled?.[definition.id] ?? definition.enabled ?? true;

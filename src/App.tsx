@@ -44,7 +44,12 @@ export function App({ baseProgram: suppliedProgram = initialProgram, initialLoad
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
   const refreshAllowed = useRef(false);
-  const onRefreshAllowed = useCallback((allowed: boolean) => { refreshAllowed.current = allowed; }, []);
+  const [parentRefreshAllowed, setParentRefreshAllowed] = useState(false);
+  const onRefreshAllowed = useCallback((allowed: boolean) => {
+    refreshAllowed.current = allowed; setParentRefreshAllowed(allowed);
+  }, []);
+  const pendingProgram = useRef<ProgramLoad | undefined>(undefined);
+  const refreshRequested = useRef(false);
   const [progress, setProgress] = useState(() => progressStore.load());
   const [subject, setSubject] = useState<'reading' | 'math'>(() => progress.homeSubject ?? 'reading');
   function chooseSubject(value: 'reading' | 'math') {
@@ -59,17 +64,43 @@ export function App({ baseProgram: suppliedProgram = initialProgram, initialLoad
   const [parent, setParent] = useState(() => parentStore.load());
   const currentScreen = useRef(screen);
   useLayoutEffect(() => { currentScreen.current = screen; }, [screen]);
+  const canRefresh = useCallback(() => currentScreen.current === 'home'
+    || (currentScreen.current === 'parent' && refreshAllowed.current), []);
+  const applyProgram = useCallback((next: ProgramLoad) => {
+    setProgramLoad(previous => {
+      // A failed cache write must not let a later failed fetch downgrade the in-memory base.
+      if (next.source !== 'remote' && previous.source !== 'bundled') return {
+        ...previous, fallbackReason: next.fallbackReason, cacheWarning: next.cacheWarning ?? previous.cacheWarning,
+      };
+      return { ...next, program: previous.fingerprint && previous.fingerprint === next.fingerprint ? previous.program : next.program };
+    });
+  }, []);
   const refreshProgram = useCallback(async () => {
-    if (refreshInFlight.current || currentScreen.current !== 'parent' || !refreshAllowed.current) return;
+    if (!canRefresh()) { refreshRequested.current = true; return; }
+    if (refreshInFlight.current) return;
+    refreshRequested.current = false;
     refreshInFlight.current = true; setRefreshing(true);
     try {
       const next = await loadSchoolProgram({ cache: programCache });
       // Recheck after await: a session or editor may have opened during the request.
-      if (currentScreen.current === 'parent' && refreshAllowed.current) setProgramLoad(previous =>
-        next.source === 'bundled' && previous.source !== 'bundled'
-          ? { ...previous, fallbackReason: next.fallbackReason, issues: next.issues } : next);
+      if (canRefresh()) applyProgram(next);
+      else pendingProgram.current = next;
     } finally { refreshInFlight.current = false; setRefreshing(false); }
-  }, []);
+  }, [canRefresh, applyProgram]);
+  useEffect(() => {
+    if (!canRefresh()) return;
+    if (pendingProgram.current) {
+      applyProgram(pendingProgram.current); pendingProgram.current = undefined;
+    }
+    if (refreshRequested.current) void refreshProgram();
+  }, [screen, parentRefreshAllowed, canRefresh, applyProgram, refreshProgram]);
+  useEffect(() => {
+    const visible = () => { if (document.visibilityState === 'visible') void refreshProgram(); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) void refreshProgram(); };
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('pageshow', restored);
+    return () => { document.removeEventListener('visibilitychange', visible); window.removeEventListener('pageshow', restored); };
+  }, [refreshProgram]);
   const service = useMemo(() => createContentService(createContentRepository(effectiveProgram(baseProgram, parent.data)),
     effectiveWeek(baseProgram, parent.data, activeWeek), parent.data.exerciseScope), [baseProgram, parent.data]);
   const availableCount = useMemo(() => Math.min(parent.data.questionCount ?? DEFAULT_QUESTION_COUNT,

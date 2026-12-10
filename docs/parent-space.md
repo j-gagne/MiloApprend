@@ -41,6 +41,14 @@ Les phrases Parent disposent maintenant des mêmes médias facultatifs que Word 
 
 ## Compatibilité et sauvegarde
 
+### Mises à jour du programme scolaire
+
+Dans Aperçu et Réglages, le panneau Programme scolaire indique la source, les semaines chargées, le dernier chargement réussi, la révision et les éventuels diagnostics de repli. « Actualiser le programme scolaire » réessaie le chargement sans supprimer les personnalisations ni la progression.
+
+Semaine active et Exercices à pratiquer proposent chacun « Suivre le programme scolaire » ou un choix manuel. Les choix Parent déjà enregistrés restent manuels. Revenir au suivi automatique supprime uniquement l'override concerné ; les prochains défauts de l'école s'appliquent sans sauvegarder une copie de ces défauts dans Parent.
+
+Au retour dans l'application, l'actualisation attend un écran inactif (accueil ou Parent Aperçu/Réglages). Elle ne remplace jamais le programme d'une session ni celui d'un éditeur ouvert. La dernière base distante validée sans erreurs est conservée séparément dans `milo-apprend.school-program.v1`, avec sa date, puis revalidée en cas de repli. Ce cache ne contient ni choix Parent ni progression et ne nécessite aucune migration des sauvegardes existantes. Voir [le rapport de fiabilité](school-program-reliability.md) et [le contrat d'édition JSON](school-program-authoring.md).
+
 La clé reste **milo-apprend.parent.v1**, JSON version 2. Les nouveaux champs sont facultatifs :
 
 ```json

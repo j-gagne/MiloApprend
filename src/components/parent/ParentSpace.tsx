@@ -129,12 +129,23 @@ export function ParentSpace({ baseProgram, playerName, data, service, warning, o
                 onChange={() => onChange({ ...data, chainLength: length })} />{length}</label>)}
           </fieldset>}
         </section>
-        <section className="parent-card"><h3>Semaine active</h3><div className="parent-tokens">
+        <section className="parent-card"><h3>Semaine active</h3>
+          <label className="parent-scope-choice"><input type="radio" name="active-week-source" checked={data.activeWeek === undefined}
+            onChange={() => onChange({ ...data, activeWeek: undefined })} />Suivre le programme scolaire pour la semaine active</label>
+          <label className="parent-scope-choice"><input type="radio" name="active-week-source" checked={data.activeWeek !== undefined}
+            onChange={() => onChange({ ...data, activeWeek: service.activeWeek })} />Choisir la semaine manuellement</label>
+          <p>{data.activeWeek === undefined ? 'La semaine suivra les prochaines mises à jour de l’école.' : 'Votre choix sera conservé lors des mises à jour de l’école.'}</p>
+          {data.activeWeek !== undefined && data.activeWeek !== service.activeWeek && <p role="status">La semaine choisie ({data.activeWeek}) est absente de cette copie. La semaine {service.activeWeek} est utilisée provisoirement ; votre choix est conservé.</p>}
+          <div className="parent-tokens">
           {program.weeks.map((week) => <button key={week.number} aria-label={`Semaine ${week.number}`} aria-pressed={service.activeWeek === week.number}
             onClick={() => { onChange({ ...data, activeWeek: week.number }); setMessage(`Semaine ${week.number} sélectionnée pour les prochaines parties.`); }}>{week.number}</button>)}
         </div><p>Le contenu du jeu est cumulatif. Aucun contenu futur ne sera proposé comme réponse.</p></section>
         <section className="parent-card"><h3>Exercices à pratiquer</h3>
           <p>Ce réglage choisit les exercices proposés pendant une partie. Le contenu appris des semaines précédentes reste disponible.</p>
+          <label className="parent-scope-choice"><input type="radio" name="exercise-scope-source" checked={data.exerciseScope === undefined}
+            onChange={() => onChange({ ...data, exerciseScope: undefined })} />Suivre le programme scolaire pour les exercices</label>
+          <label className="parent-scope-choice"><input type="radio" name="exercise-scope-source" checked={data.exerciseScope !== undefined}
+            onChange={() => onChange({ ...data, exerciseScope: service.exerciseScope })} />Choisir les semaines à pratiquer manuellement</label>
           <label className="parent-scope-choice"><input type="radio" name="exercise-scope" checked={service.exerciseScope.mode === 'all'}
             onChange={() => onChange({ ...data, exerciseScope: { mode: 'all', selectedWeeks: service.exerciseScope.selectedWeeks } })} />Révision complète</label>
           <label className="parent-scope-choice"><input type="radio" name="exercise-scope" checked={service.exerciseScope.mode === 'selected-weeks'}

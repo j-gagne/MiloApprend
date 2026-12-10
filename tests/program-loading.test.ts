@@ -41,6 +41,18 @@ test('malformed nested JSON never reaches typed semantic validators', () => {
     Reflect.set(payload.weeks[13].words[0], field, 42);
     assert.equal(inspectProgramPayload(payload).program, undefined);
   }
+  const image = schoolPayload();
+  Reflect.set(image.weeks[13].words[0], 'imageAsset', { label: 'Invalid mixed image', src: '/image.svg', emoji: {} });
+  assert.equal(inspectProgramPayload(image).program, undefined);
+});
+test('ambiguous shared IDs cannot become playable Reading targets or referenced segments', () => {
+  const payload = schoolPayload();
+  payload.weeks[13].words[0].id = 'word-1';
+  const checked = inspectProgramPayload(payload);
+  assert.ok(checked.issues.some(i => i.code === 'duplicate-id'));
+  const catalog = createContentService(createContentRepository(checked.program!)).getReadingExercises();
+  assert.ok(catalog.issues.some(i => i.code === 'invalid-reading-exercise'));
+  assert.ok(!catalog.exercises.some(exercise => exercise.targetId === 'word-1'));
 });
 test('invalid silent answer and malformed literal cannot become playable', () => {
   const payload = schoolPayload();

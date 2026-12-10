@@ -58,7 +58,9 @@ export function unitShape(value: unknown, path: string): ContentIssue[] {
   if (value.readingMode !== undefined && value.readingMode !== 'whole' && value.readingMode !== 'segmented') issues.push(shapeIssue(`${path}.readingMode`, 'whole ou segmented requis.'));
   if (value.readingSequence !== undefined && !isReadingSequence(value.readingSequence)) issues.push(shapeIssue(`${path}.readingSequence`, 'Séquence audio invalide.'));
   if (value.imageAsset != null && (!record(value.imageAsset) || !text(value.imageAsset.label)
-    || (!text(value.imageAsset.emoji) && !text(value.imageAsset.src)))) issues.push(shapeIssue(`${path}.imageAsset`, 'Illustration avec label et emoji ou src requise.'));
+    || (!text(value.imageAsset.emoji) && !text(value.imageAsset.src))
+    || (value.imageAsset.emoji !== undefined && !text(value.imageAsset.emoji))
+    || (value.imageAsset.src !== undefined && !text(value.imageAsset.src)))) issues.push(shapeIssue(`${path}.imageAsset`, 'Illustration avec label et emoji ou src requis sous forme de textes.'));
   for (const key of ['segmentations', 'completeWord']) {
     const items = value[key];
     if (items === undefined) continue;

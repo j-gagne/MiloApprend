@@ -2,7 +2,7 @@ import type { ProgramLoad } from '../../content/remote-program';
 
 export function ProgramLoading({ load, refreshing, onRetry }: { load: ProgramLoad; refreshing: boolean; onRetry: () => void }) {
   const source = { remote: 'Programme de l’école en ligne', 'last-good': 'Dernière copie validée sur cet appareil', bundled: 'Programme de secours intégré' };
-  return <section className="parent-card" aria-label="Chargement du programme">
+  return <section className="parent-card" style={{ overflowWrap: 'anywhere' }} aria-label="Chargement du programme">
     <h3>Programme scolaire</h3>
     <dl>
       <dt>Source</dt><dd>{source[load.source]}</dd>
