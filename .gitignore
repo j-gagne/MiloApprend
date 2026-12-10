@@ -19,3 +19,10 @@ dist/
 
 # Test output
 test-results/
+
+# Generated offline validator distribution
+/artifacts/school-program-validator/
+/artifacts/school-program-validator.zip
+
+# Local scratch checkouts and temporary investigation files
+/.tmp/
