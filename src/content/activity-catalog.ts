@@ -6,6 +6,7 @@ import { primaryConstruction, silentDistractorTexts } from './construction.ts';
 import { comparableText } from './text.ts';
 import { isAvailable } from './selectors.ts';
 import { isAnswerUnit, validateCompletionActivity } from './validation.ts';
+import { segmentationShape } from './input-shape.ts';
 
 // Projection des variantes historiques ; les configurations explicites gardent leurs IDs.
 export function explicitActivities(program: LearningProgram): Activity[] {
@@ -33,7 +34,7 @@ export function automaticActivities(program: LearningProgram, week: number): Com
   for (const target of program.units) {
     if (!['word', 'sentence', 'syllable'].includes(target.type)) continue;
     const construction = target.type === 'syllable' ? { id: 'self', segments: [{ unitId: target.id }] } : primaryConstruction(target);
-    if (!construction) continue;
+    if (!construction || segmentationShape(construction, target.id).length) continue;
     const indexes = construction.segments.flatMap((block, i) => 'unitId' in block && !block.silent ? [i] : []);
     const silentTexts = silentDistractorTexts(program, construction);
     const variants = indexes.map((index) => [index]);

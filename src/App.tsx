@@ -35,8 +35,16 @@ import { ParentSpace } from './components/parent/ParentSpace';
 import { parentDrafts } from './services/parent-drafts';
 import './components/parent/parent.css';
 import './components/home-subjects.css';
+import { bundledProgramLoad, loadSchoolProgram, type ProgramLoad } from './content/remote-program';
+import { programCache } from './services/program-cache';
 
-export function App({ baseProgram = initialProgram, readingPreview = false }: { baseProgram?: LearningProgram; readingPreview?: boolean }) {
+export function App({ baseProgram: suppliedProgram = initialProgram, initialLoad, readingPreview = false }: { baseProgram?: LearningProgram; initialLoad?: ProgramLoad; readingPreview?: boolean }) {
+  const [programLoad, setProgramLoad] = useState(() => initialLoad ?? bundledProgramLoad(suppliedProgram));
+  const baseProgram = programLoad.program;
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshInFlight = useRef(false);
+  const refreshAllowed = useRef(false);
+  const onRefreshAllowed = useCallback((allowed: boolean) => { refreshAllowed.current = allowed; }, []);
   const [progress, setProgress] = useState(() => progressStore.load());
   const [subject, setSubject] = useState<'reading' | 'math'>(() => progress.homeSubject ?? 'reading');
   function chooseSubject(value: 'reading' | 'math') {
@@ -49,6 +57,19 @@ export function App({ baseProgram = initialProgram, readingPreview = false }: { 
     parentDrafts.navigate({ ...parentDrafts.navigation(), active: screen === 'parent' });
   }, [screen]);
   const [parent, setParent] = useState(() => parentStore.load());
+  const currentScreen = useRef(screen);
+  useLayoutEffect(() => { currentScreen.current = screen; }, [screen]);
+  const refreshProgram = useCallback(async () => {
+    if (refreshInFlight.current || currentScreen.current !== 'parent' || !refreshAllowed.current) return;
+    refreshInFlight.current = true; setRefreshing(true);
+    try {
+      const next = await loadSchoolProgram({ cache: programCache });
+      // Recheck after await: a session or editor may have opened during the request.
+      if (currentScreen.current === 'parent' && refreshAllowed.current) setProgramLoad(previous =>
+        next.source === 'bundled' && previous.source !== 'bundled'
+          ? { ...previous, fallbackReason: next.fallbackReason, issues: next.issues } : next);
+    } finally { refreshInFlight.current = false; setRefreshing(false); }
+  }, []);
   const service = useMemo(() => createContentService(createContentRepository(effectiveProgram(baseProgram, parent.data)),
     effectiveWeek(baseProgram, parent.data, activeWeek), parent.data.exerciseScope), [baseProgram, parent.data]);
   const availableCount = useMemo(() => Math.min(parent.data.questionCount ?? DEFAULT_QUESTION_COUNT,
@@ -266,6 +287,7 @@ export function App({ baseProgram = initialProgram, readingPreview = false }: { 
     {screen === 'reading' && <Reading exercises={readingExercises} ready={readingReady} saveFailed={readingSaveFailed} onRetry={prepareReading} onReward={finishReading} onHome={() => setScreen('home')} />}
     {screen === 'gate' && <ParentGate onOpen={() => setScreen('parent')} onCancel={() => setScreen('home')} />}
     {screen === 'parent' && <ParentSpace baseProgram={baseProgram} playerName={playerName} data={parent.data} service={service} warning={parent.warning}
+      programLoad={programLoad} refreshing={refreshing} onRefresh={() => { void refreshProgram(); }} onRefreshAllowed={onRefreshAllowed}
       onResetProgress={resetProgress}
       onDirtyChange={(dirty) => { parentDirty.current = dirty; }}
       onExit={() => { parentDirty.current = false; setScreen('home'); }} onChange={(data) => {

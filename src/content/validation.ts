@@ -12,6 +12,7 @@ import { displayConstruction, blockText, silentDistractorTexts } from './constru
 import { isReadingSequence } from './reading-sequence.ts';
 import type { CompletionTarget } from './model.ts';
 import { parentReadingCatalog } from './reading-catalog.ts';
+import { segmentationShape, completionShape, unitShape } from './input-shape.ts';
 
 export function isAnswerUnit(unit: LearningUnit): boolean {
   return ['letter', 'grapheme', 'syllable', 'word', 'tool-word'].includes(unit.type);
@@ -34,7 +35,9 @@ function referenceIssues(program: LearningProgram, id: string, week: number, pat
 }
 
 export function validateSegmentation(program: LearningProgram, word: CompletionTarget, segmentation: Segmentation, week: number): ContentIssue[] {
-  const path = `${word.id}.segmentations.${segmentation.id}`;
+  const path = `${word.id}.segmentations.${segmentation?.id ?? 'unknown'}`;
+  const shape = segmentationShape(segmentation, path);
+  if (shape.length) return shape;
   const issues: ContentIssue[] = [];
   const from = segmentation.availableFromWeek ?? word.introducedInWeek;
   if (!isValidWeek(program, from) || from < word.introducedInWeek) issues.push(issue('invalid-week', path, 'Semaine de segmentation invalide.'));
@@ -73,6 +76,8 @@ export function validateSegmentation(program: LearningProgram, word: CompletionT
 }
 
 export function validateCompleteWordVariant(program: LearningProgram, word: Word, variant: CompleteWordVariant, week: number): ContentIssue[] {
+  const shape = completionShape(variant, `${word.id}.completeWord.${variant?.id ?? 'unknown'}`);
+  if (shape.length) return shape;
   const path = `${word.id}.completeWord.${variant.id}`;
   const issues = referenceIssues(program, word.id, week, path);
   if (!variant.id || word.completeWord?.filter((item) => item.id === variant.id).length !== 1) {
@@ -87,6 +92,9 @@ export function validateCompleteWordVariant(program: LearningProgram, word: Word
 
 function validateCompletion(program: LearningProgram, word: CompletionTarget, segmentation: Segmentation,
   variant: CompletionParameters, week: number, path: string): ContentIssue[] {
+  const shape = [...segmentationShape(segmentation, `${path}.segmentation`),
+    ...completionShape({ ...variant, segmentationId: segmentation?.id }, path)];
+  if (shape.length) return shape;
   const issues: ContentIssue[] = [];
   if (variant.enabled === false) issues.push(issue('disabled-exercise', path, 'Cette variante est désactivée.'));
   if (!isValidWeek(program, week)) issues.push(issue('invalid-week', path, `Semaine active ${week} invalide.`));
@@ -157,6 +165,8 @@ export function validateCompletionActivity(program: LearningProgram, activity: A
 }
 
 export function validateProgram(program: LearningProgram): ContentIssue[] {
+  const shape = program.units.flatMap((unit, index) => unitShape(unit, `units[${index}]`));
+  if (shape.length) return shape;
   const issues: ContentIssue[] = validateMathematics(program.weeks);
   issues.push(...inspectMathDefinitions(program, new Set(getEligibleMathNumbers(program,
     Math.max(0, ...program.weeks.map(week => week.number)), { mode: 'all', selectedWeeks: [] }).map(item => item.value))).issues);

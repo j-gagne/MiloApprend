@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import type { ProgramLoad } from '../../content/remote-program';
+import { ProgramLoading } from './ProgramLoading';
 import type { Activity, LearningUnit, CompletionTarget, LearningProgram } from '../../content/model';
 import type { ContentService } from '../../content/service';
 import { getCompleteWordChallenges } from '../../game/complete-word-content';
@@ -19,12 +21,14 @@ import { ParentDraft } from './ParentDraft';
 import { parentDrafts, parentTabs, draftIdentity, type ParentTab } from '../../services/parent-drafts';
 
 interface Props { baseProgram: LearningProgram; playerName: string; data: ParentData; service: ContentService; warning?: string; onChange: (data: ParentData) => boolean;
+  programLoad?: ProgramLoad; refreshing?: boolean; onRefresh?: () => void; onRefreshAllowed?: (allowed: boolean) => void;
   onExit: () => void; onDirtyChange: (dirty: boolean) => void; onResetProgress: () => boolean }
 const tabs = parentTabs;
 type Tab = ParentTab;
 interface Editing { activity: Activity; target: CompletionTarget }
 
-export function ParentSpace({ baseProgram, playerName, data, service, warning, onChange, onExit, onDirtyChange, onResetProgress }: Props) {
+export function ParentSpace({ baseProgram, playerName, data, service, warning, onChange, onExit, onDirtyChange, onResetProgress,
+  programLoad, refreshing = false, onRefresh, onRefreshAllowed }: Props) {
   const [restored] = useState(() => {
     const key = parentDrafts.navigation().editorKey;
     const fields = key ? parentDrafts.load(key) : undefined;
@@ -42,6 +46,11 @@ export function ParentSpace({ baseProgram, playerName, data, service, warning, o
   const [draftKey, setDraftKey] = useState(restored?.key);
   useEffect(() => { parentDrafts.navigate({ active: true, tab, editorKey: draftKey }); }, [tab, draftKey]);
   const [dirty, setDirtyState] = useState(false);
+  // Child editors live under Programme/Exercices too: conservatively lock both entire tabs.
+  useLayoutEffect(() => {
+    onRefreshAllowed?.(!editing && !unit && !dirty && (tab === 'Aperçu' || tab === 'Réglages'));
+    return () => onRefreshAllowed?.(false);
+  }, [editing, unit, dirty, tab, onRefreshAllowed]);
   useEffect(() => () => gameAudio.stop(), []);
   function setDirty(value: boolean) { setDirtyState(value); onDirtyChange(value); }
   useEffect(() => {
@@ -66,6 +75,8 @@ export function ParentSpace({ baseProgram, playerName, data, service, warning, o
     <div className="parent-heading"><h1>Espace parents</h1><button onClick={() => { if (canLeave()) onExit(); }}>Retour au jeu</button></div>
     <nav className="parent-tabs" aria-label="Sections parents">{tabs.map((item) => <button key={item}
       aria-current={tab === item ? 'page' : undefined} onClick={() => navigate(item)}>{item}</button>)}</nav>
+    {programLoad && onRefresh && !editing && !unit && !dirty && (tab === 'Aperçu' || tab === 'Réglages')
+      && <ProgramLoading load={programLoad} refreshing={refreshing} onRetry={onRefresh} />}
     {warning && <p className="parent-errors" role="alert">{warning}</p>}
     {message && <p role="status" className="parent-notice">{message}</p>}
     {(editing || unit) && draftKey ? <ParentDraft key={draftKey} id={draftKey} editor={{ unit, editing, returnToExercise }} onDirty={() => setDirty(true)}>
